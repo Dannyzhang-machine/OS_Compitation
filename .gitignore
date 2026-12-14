@@ -1,0 +1,15 @@
+.runtime/
+runs/
+__pycache__/
+*.pyc
+*.so
+*.o
+*.d
+*.pdf
+.DS_Store
+Thumbs.db
+code*/kernel/kernel
+code*/run/kernel
+code*/run/xtfs.img
+docs/manual-toc.png
+docs/validation.json

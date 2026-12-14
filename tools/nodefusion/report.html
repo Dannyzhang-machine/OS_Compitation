@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NodeFusion · MaQueOS 操作系统动态可视化</title>
+<style>
+__STYLE__
+</style>
+</head>
+<body>
+
+<!-- Prism Water-Droplet WebGL Boot Intro (disabled by default; pass ?intro=1 to preview) -->
+<div id="dropletIntro" class="droplet-intro intro-gone">
+  <canvas id="introGlCanvas"></canvas>
+  <div class="intro-editorial" id="introEditorial">
+    <div class="intro-badge"><span class="reveal-mask">MaQueOS · LoongArch64 · NodeFusion</span></div>
+    <h1 class="intro-title">
+      <span class="reveal-mask">操作系统内核</span>
+      <span class="reveal-mask intro-title-grad">全栈动态可视化</span>
+    </h1>
+    <p class="intro-sub"><span class="reveal-mask" id="introSubtitle">QEMU 11 TCG 指令级外置观测 · DWARF 源码同步映射</span></p>
+    <div class="intro-actions">
+      <button class="intro-enter-btn" id="introEnterBtn" type="button">
+        <span>进入动态舞台</span>
+        <span class="intro-arrow">→</span>
+      </button>
+    </div>
+    <div class="intro-meta" id="introMeta">
+      <span id="introMetaProject">MaQueOS</span>
+      <span class="intro-meta-sep"></span>
+      <span id="introMetaMode">全景观测</span>
+      <span class="intro-meta-sep"></span>
+      <span id="introMetaArch">LoongArch64 · QEMU 11 TCG · DWARF</span>
+    </div>
+  </div>
+  <button class="intro-skip-btn" id="introSkipBtn" type="button">跳过片头 ↗</button>
+</div>
+
+<!-- Subtle Google Modern Ambient Background -->
+<div class="ambient-bg" aria-hidden="true">
+  <div class="ambient-glow g-blue"></div>
+  <div class="ambient-glow g-violet"></div>
+  <div class="ambient-glow g-mint"></div>
+  <div class="ambient-glow g-apricot"></div>
+</div>
+
+<!-- Full-Viewport Living OS Cinema Shell -->
+<div class="app-shell">
+
+  <!-- Top Minimal Studio Transport Header -->
+  <header class="top-bar">
+    <div class="brand-cluster">
+      <span class="brand-spark" aria-hidden="true"></span>
+      <span class="brand-name">NodeFusion</span>
+      <span class="brand-divider"></span>
+      <span class="badge-pill badge-stage" id="projectBadge">MaQueOS</span>
+      <span class="badge-pill badge-mode" id="modeBadge">通用录制</span>
+      <span class="badge-pill badge-live" id="liveBadge" style="display:none"><span class="live-dot"></span>LIVE</span>
+    </div>
+
+    <!-- Center Transport & Interactive Timeline Scrubber -->
+    <div class="transport-cluster">
+      <button class="icon-btn" id="btnReset" title="回到起点 (Home)">⏮</button>
+      <button class="icon-btn" id="btnPrev" title="上一步 (←)">◀</button>
+      <button class="play-btn" id="btnPlay" title="播放 / 暂停 (Space)">
+        <span class="play-icon" id="playIcon">▶</span>
+        <span class="play-label" id="playLabel">播放</span>
+      </button>
+      <button class="icon-btn" id="btnNext" title="下一步 (→)">▶</button>
+
+      <div class="speed-group" id="speedGroup" title="播放节奏">
+        <button class="speed-btn" data-speed="0.5">0.5×</button>
+        <button class="speed-btn active" data-speed="1">1×</button>
+        <button class="speed-btn" data-speed="2">2×</button>
+        <button class="speed-btn" data-speed="4">4×</button>
+      </div>
+
+      <div class="scrubber-wrap" id="scrubberWrap" title="拖动或点击定位任意执行时刻">
+        <canvas id="scrubberCanvas" height="26"></canvas>
+        <div class="scrubber-markers" id="scrubberMarkers"></div>
+      </div>
+
+      <div class="step-counter mono" id="stepCounter">0 / 0</div>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="util-cluster">
+      <select class="mini-select" id="pidSelect" title="按进程 PID 过滤">
+        <option value="">全部进程</option>
+      </select>
+      <div class="seg-toggle" id="granularityToggle" title="切换播放细度：L1 只播主线大事 / L2 展开子调用 / L3 全部底层事件">
+        <button class="seg-btn active" data-depth="1">L1 主干</button>
+        <button class="seg-btn" data-depth="2">L2 子调用</button>
+        <button class="seg-btn" data-depth="3">L3 明细</button>
+      </div>
+      <button class="action-pill" id="btnOpenOverview" title="打开全轨迹汇总统计与时空总览">全局汇总</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace: Left Flowing Step Queue + Right Living OS Stage -->
+  <div class="workspace">
+
+    <!-- LEFT: Flowing Execution Step Queue (Lyrics / Film-Reel Spine) -->
+    <aside class="reel-pane">
+      <div class="reel-header">
+        <div class="reel-title-row">
+          <span class="reel-title">执行步骤流</span>
+          <span class="reel-phase-chip" id="reelPhaseChip">初始化</span>
+        </div>
+        <div class="reel-chapter-pills" id="chapterStrip"></div>
+      </div>
+
+      <div class="reel-viewport" id="reelViewport">
+        <div class="reel-track" id="reelTrack"></div>
+      </div>
+
+      <div class="reel-footer">
+        <span class="reel-hint" id="reelHint">空格暂停即定格 · 点击右侧模块查看详情</span>
+        <button class="reel-follow-btn" id="btnRecenter" style="display:none">回到当前步</button>
+      </div>
+    </aside>
+
+    <!-- RIGHT: Living OS Hardware & Virtual Resource Stage -->
+    <main class="stage-pane" id="stagePane">
+
+      <!-- Hardware & Boot Readiness Ribbon + Live Call-Stack Breadcrumb -->
+      <section class="stage-ribbon">
+        <div class="boot-rail" id="bootRail" title="系统子系统上线状态（点击可跳至对应初始化阶段）">
+          <div class="boot-node" data-hw="fw"><span class="bn-dot"></span>固件</div>
+          <div class="boot-node" data-hw="mem"><span class="bn-dot"></span>128M 内存</div>
+          <div class="boot-node" data-hw="con"><span class="bn-dot"></span>VGA 显存</div>
+          <div class="boot-node" data-hw="disk"><span class="bn-dot"></span>AHCI 缓冲</div>
+          <div class="boot-node" data-hw="excp"><span class="bn-dot"></span>中断时钟</div>
+          <div class="boot-node" data-hw="proc"><span class="bn-dot"></span>进程用户态</div>
+        </div>
+        <div class="callstack-bar" id="callstackBar" title="当前步骤的函数调用嵌套链（展示谁调用了谁、何时返回主线）"></div>
+        <div class="panic-ribbon" id="panicRibbon" style="display:none" data-inspect="source">
+          <span class="panic-dot"></span>
+          <span id="panicRibbonText">Kernel Panic 现场已冻结</span>
+          <span class="inspect-link">查看崩溃源码 →</span>
+        </div>
+      </section>
+
+      <!-- Living Computer-Architecture Data-Flow Stage -->
+      <section class="arch-stage" id="archStage">
+        <!-- 60fps Architectural Hardware Bus & Animated Data-Packet Overlay -->
+        <canvas id="flowBusCanvas" class="flow-bus-canvas" aria-hidden="true"></canvas>
+
+        <div class="arch-grid">
+
+          <!-- ROW 1 COL 1: Process Scheduler Pool -->
+          <article class="hw-node node-proc" id="nodeProc" data-hw-node="proc" data-inspect="process">
+            <div class="hw-head">
+              <div class="hw-title-wrap">
+                <span class="mod-icon icon-proc"></span>
+                <div>
+                  <h2 class="hw-title">进程调度池</h2>
+                  <div class="hw-sub" id="procSub">等待进程初始化</div>
+                </div>
+              </div>
+              <div class="hw-badges">
+                <span class="hw-pulse-badge" id="badgeProc"></span>
+                <span class="mod-delta" id="procDelta"></span>
+              </div>
+            </div>
+            <div class="proc-stage compact" id="procStage">
+              <div class="proc-lane lane-cpu"><div class="lane-label"><span class="lane-dot dot-cpu"></span>运行</div></div>
+              <div class="proc-lane lane-ready"><div class="lane-label"><span class="lane-dot dot-ready"></span>就绪</div></div>
+              <div class="proc-lane lane-wait"><div class="lane-label"><span class="lane-dot dot-wait"></span>等待</div></div>
+              <div class="proc-lane lane-exit"><div class="lane-label"><span class="lane-dot dot-exit"></span>退出</div></div>
+              <div class="proc-layer" id="procLayer"></div>
+            </div>
+          </article>
+
+          <!-- ROW 1 COL 2: CPU Control Core -->
+          <article class="hw-node node-cpu" id="nodeCpu" data-hw-node="cpu" data-inspect="cpu">
+            <div class="hw-head">
+              <div class="hw-title-wrap">
+                <span class="mod-icon icon-cpu"></span>
+                <div>
+                  <h2 class="hw-title">CPU 控制核心</h2>
+                  <div class="hw-sub" id="cpuSub">LoongArch64 · 就绪</div>
+                </div>
+              </div>
+              <div class="hw-badges">
+                <span class="cpu-plv-tag" id="cpuPlvTag">PLV0</span>
+                <span class="hw-pulse-badge" id="badgeCpu"></span>
+                <span class="mod-delta" id="cpuDelta"></span>
+              </div>
+            </div>
+            <div class="cpu-compact-body">
+              <div class="cpu-ring-mini">
+                <canvas id="cpuRingCanvas" width="84" height="84"></canvas>
+                <div class="cpu-ring-center">
+                  <div class="cpu-insn-odo mono" id="cpuStepInsns">+0</div>
+                  <div class="cpu-insn-unit">指令</div>
+                </div>
+              </div>
+              <div class="cpu-compact-info">
+                <div class="cpu-active-call" id="cpuActiveCall">
+                  <span class="call-kind" id="cpuCallKind">执行</span>
+                  <span class="call-name mono" id="cpuCallName">_start</span>
+                  <span class="call-cost mono" id="cpuCallCost"></span>
+                </div>
+                <div class="cpu-wave-wrap compact" title="当前时刻附近局部指令流窗口">
+                  <canvas id="cpuWaveCanvas" height="36"></canvas>
+                </div>
+              </div>
+            </div>
+            <div class="sr-only"><span id="cpuSpanRange"></span><span id="cpuCumInsn"></span><div id="barStepCost"></div><span id="cpuWhatHint"></span></div>
+          </article>
+
+          <!-- ROW 1 COL 3: VGA Video Memory & Keyboard I/O -->
+          <article class="hw-node node-vga" id="nodeVga" data-hw-node="vga" data-inspect="storage">
+            <div class="hw-head">
+              <div class="hw-title-wrap">
+                <span class="mod-icon icon-vga"></span>
+                <div>
+                  <h2 class="hw-title">VGA 显存 · 键盘</h2>
+                  <div class="hw-sub" id="screenStatus">显存未初始化</div>
+                </div>
+              </div>
+              <div class="hw-badges">
+                <span class="hw-pulse-badge" id="badgeVga"></span>
+              </div>
+            </div>
+            <div class="vga-mini-frame compact">
+              <div class="vga-bezel-bar"><span class="vga-bezel-dot"></span><span class="mono">VGA 帧缓冲 · PS/2 键盘</span></div>
+              <div class="vga-live-term mono" id="vgaLiveTerm">
+                <div class="vga-dormant-msg">等待 con_init() 唤醒显存</div>
+              </div>
+              <img id="vgaMiniImg" src="screen.png" alt="MaQueOS VGA 显存画面" style="display:none" onerror="this.style.opacity='0.15'">
+            </div>
+          </article>
+
+          <!-- ROW 2 COL 1-2: MMU / Page Table & TLB Gateway -->
+          <article class="hw-node node-mmu" id="nodeMmu" data-hw-node="mmu" data-inspect="memory">
+            <div class="hw-head compact-head">
+              <div class="hw-title-wrap">
+                <span class="mod-icon icon-mmu"></span>
+                <div>
+                  <h2 class="hw-title">MMU · 二级页表与 TLB</h2>
+                  <div class="hw-sub" id="mmuSub">地址翻译网关 · 等待内存就绪</div>
+                </div>
+              </div>
+              <div class="hw-badges">
+                <span class="mmu-state-pill" id="mmuStatePill">DMW0 直映</span>
+                <span class="hw-pulse-badge" id="badgeMmu"></span>
+              </div>
+            </div>
+            <div class="mem-va-strip compact" id="memVaStrip">
+              <div class="va-placeholder">当前使用 CSR_DMW0 直接映射窗口，进入用户态后实时显示 VA → PTE → PA 翻译与命中</div>
+            </div>
+          </article>
+
+          <!-- ROW 2 COL 3: Live Data-Flow Choreography Sequence Cue (Click to Replay) -->
+          <aside class="hw-node node-flow-cue" id="flowCueCard" title="点击重播当前步骤的硬件数据流动动画">
+            <div class="hw-head compact-head">
+              <div class="hw-title-wrap">
+                <span class="flow-cue-dot" id="flowCueDot"></span>
+                <h2 class="hw-title">本步信号与数据流向</h2>
+              </div>
+              <span class="flow-cue-mode mono" id="flowCueMode">控制流</span>
+            </div>
+            <div class="flow-hops-list" id="flowHopsList"></div>
+          </aside>
+
+          <!-- ROW 3 COL 1: 128 MiB Physical Memory Pool -->
+          <article class="hw-node node-ram" id="nodeRam" data-hw-node="ram" data-inspect="memory">
+            <div class="hw-head compact-head">
+              <div class="hw-title-wrap">
+                <span class="mod-icon icon-mem"></span>
+                <div>
+                  <h2 class="hw-title">128 MiB 物理内存</h2>
+                  <div class="hw-sub" id="memSub">等待 mem_init()</div>
+                </div>
+              </div>
+              <div class="hw-badges">
+                <span class="hw-pulse-badge" id="badgeRam"></span>
+                <span class="mod-delta" id="memDelta"></span>
+              </div>
+            </div>
+            <div class="sr-only"><strong id="memUsedVal">0</strong><strong id="memSharedVal">0</strong><span id="memStepChip"></span></div>
+            <div class="mem-canvas-box compact">
+              <canvas id="memStageCanvas" height="78"></canvas>
+            </div>
+          </article>
+
+          <!-- ROW 3 COL 2: 16-Slot Buffer Cache -->
+          <article class="hw-node node-buf" id="nodeBuf" data-hw-node="buf" data-inspect="storage">
+            <div class="hw-head">
+              <div class="hw-title-wrap">
+                <span class="mod-icon icon-buf"></span>
+                <div>
+                  <h2 class="hw-title">16 槽内存缓冲块</h2>
+                  <div class="hw-sub" id="bufSub">磁盘块高速缓存</div>
+                </div>
+              </div>
+              <div class="hw-badges">
+                <span class="hw-pulse-badge" id="badgeBuf"></span>
+                <span class="sub-cap-val mono" id="bufCountVal">0 / 16</span>
+              </div>
+            </div>
+            <div class="buf-grid compact" id="bufGrid"></div>
+            <div class="flush-beam compact" id="flushBeam"><span class="flush-beam-wave"></span></div>
+          </article>
+
+          <!-- ROW 3 COL 3: xtfs Disk & AHCI Controller -->
+          <article class="hw-node node-disk" id="nodeDisk" data-hw-node="disk" data-inspect="storage">
+            <div class="hw-head compact-head">
+              <div class="hw-title-wrap">
+                <span class="mod-icon icon-storage"></span>
+                <div>
+                  <h2 class="hw-title">xtfs 磁盘 · AHCI</h2>
+                  <div class="hw-sub" id="storageSub">等待 AHCI 初始化</div>
+                </div>
+              </div>
+              <div class="hw-badges">
+                <span class="hw-pulse-badge" id="badgeDisk"></span>
+                <span class="mod-delta" id="storageDelta"></span>
+              </div>
+            </div>
+            <div class="sr-only" id="diskCountVal">未挂载</div>
+            <div class="disk-strip-box compact">
+              <canvas id="diskStripCanvas" height="16"></canvas>
+            </div>
+            <div class="file-pills compact" id="filePills"></div>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- Bottom Live DWARF Source & Step Delta Ticker (Click to open full Source & Diff Inspector) -->
+      <footer class="source-ticker" id="sourceTicker" data-inspect="source" title="点击展开完整 DWARF 源码与精确资源 Diff">
+        <div class="ticker-left">
+          <span class="ticker-badge" id="tickerBadge">源码同步</span>
+          <span class="ticker-file mono" id="tickerFile">—</span>
+          <code class="ticker-code mono" id="tickerCode">点击播放或选择左侧步骤，实时追踪内核执行与硬件变化</code>
+        </div>
+        <div class="ticker-right">
+          <div class="ticker-diffs" id="tickerDiffs"></div>
+          <span class="ticker-open">源码与 Diff ↗</span>
+        </div>
+      </footer>
+
+    </main>
+  </div>
+</div>
+
+<!-- Click-to-Inspect Pop-Out Detail Sheet (Smooth Google Modern Modal Drawer) -->
+<div class="inspector-backdrop" id="inspectorBackdrop" aria-hidden="true">
+  <div class="inspector-sheet" id="inspectorSheet" role="dialog" aria-modal="true">
+    <div class="inspector-head">
+      <div class="inspector-tabs" id="inspectorTabs">
+        <button class="insp-tab" data-panel="cpu">CPU 与系统调用</button>
+        <button class="insp-tab" data-panel="process">进程树与 PCB</button>
+        <button class="insp-tab" data-panel="memory">128 MiB 内存与页表</button>
+        <button class="insp-tab" data-panel="storage">缓冲 · 文件与大屏</button>
+        <button class="insp-tab" data-panel="source">DWARF 源码与 Diff</button>
+        <button class="insp-tab" data-panel="overview">全局汇总与时空</button>
+      </div>
+      <button class="inspector-close" id="inspectorClose" title="关闭 (Esc)">✕</button>
+    </div>
+
+    <div class="inspector-body" id="inspectorBody">
+      <!-- PANEL: CPU -->
+      <div class="insp-panel" data-panel="cpu">
+        <div class="insp-grid-2">
+          <div class="insp-card">
+            <h3>特权态指令分布（固件 / 用户态 / 内核态）</h3>
+            <div class="insp-bar-stacked" id="inspPrivStacked"></div>
+            <div class="insp-legend" id="inspPrivLegend"></div>
+            <h4 class="insp-subhead">各进程用户态 vs 内核态占比</h4>
+            <div class="insp-pid-priv" id="inspPidPriv"></div>
+          </div>
+          <div class="insp-card">
+            <h3>系统调用指令耗时排行（点击柱条筛选明细）</h3>
+            <div class="insp-syscall-bars" id="inspSyscallBars"></div>
+          </div>
+        </div>
+        <div class="insp-grid-2">
+          <div class="insp-card">
+            <h3>中断、异常与寄存器现场</h3>
+            <div class="insp-irq-pills" id="inspIrqPills"></div>
+            <div class="insp-regs-grid mono" id="inspRegsGrid"></div>
+          </div>
+          <div class="insp-card">
+            <div class="insp-card-head-row">
+              <h3>系统调用逐次记录</h3>
+              <button class="mini-clear-btn" id="inspSyscallClear" style="display:none">显示全部</button>
+            </div>
+            <div class="insp-scroll-list" id="inspSyscallList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL: PROCESS -->
+      <div class="insp-panel" data-panel="process">
+        <div class="insp-card">
+          <h3>交互式进程树（点击节点按 PID 筛选）</h3>
+          <div class="insp-svg-wrap" id="inspProcTree"></div>
+        </div>
+        <div class="insp-card">
+          <h3>进程控制块 PCB 与时间片详情</h3>
+          <div class="insp-pcb-grid" id="inspPcbGrid"></div>
+        </div>
+      </div>
+
+      <!-- PANEL: MEMORY -->
+      <div class="insp-panel" data-panel="memory">
+        <div class="insp-card">
+          <div class="insp-card-head-row">
+            <h3>128 MiB 物理页引用矩阵（悬停查看任意页物理地址与引用计数）</h3>
+            <div class="insp-mem-legend">
+              <span><i class="lg-dot d-free"></i>空闲</span>
+              <span><i class="lg-dot d-used"></i>独占 ref=1</span>
+              <span><i class="lg-dot d-cow"></i>COW/共享 ref≥2</span>
+              <span><i class="lg-dot d-alloc"></i>本步新分配</span>
+              <span><i class="lg-dot d-rel"></i>本步释放</span>
+            </div>
+          </div>
+          <canvas id="inspMemFullCanvas" height="220"></canvas>
+          <div class="insp-mem-hover mono" id="inspMemHover">将鼠标移到上方物理页矩阵，查看对应 4 KiB 页帧详情</div>
+        </div>
+        <div class="insp-card">
+          <div class="insp-card-head-row">
+            <h3>虚拟地址 VA → 页表项 PTE → 物理地址 PA 映射流</h3>
+            <div class="insp-va-pid-tabs" id="inspVaPidTabs"></div>
+          </div>
+          <div class="insp-va-grid" id="inspVaGrid"></div>
+        </div>
+      </div>
+
+      <!-- PANEL: STORAGE & CONSOLE -->
+      <div class="insp-panel" data-panel="storage">
+        <div class="insp-grid-2">
+          <div class="insp-card">
+            <h3>16 槽磁盘缓冲块明细</h3>
+            <div class="insp-buf-detail" id="inspBufDetail"></div>
+            <h4 class="insp-subhead">xtfs 磁盘块分配位图</h4>
+            <canvas id="inspDiskFullCanvas" height="72"></canvas>
+          </div>
+          <div class="insp-card">
+            <h3>VGA 显存大屏（录制结束时刻真实截屏对照）</h3>
+            <div class="insp-vga-large">
+              <img id="vgaLargeImg" src="screen.png" alt="VGA 显存大屏">
+            </div>
+            <div class="live-term-bar" id="liveTermBar" style="display:none">
+              <input type="text" id="liveInput" placeholder="输入 MaQueOS 命令后回车（如 ls / share / shmem）..." autocomplete="off">
+              <button class="action-pill" id="liveSendBtn" type="button">发送按键</button>
+              <button class="action-pill danger" id="liveStopBtn" type="button">停止录制</button>
+            </div>
+          </div>
+        </div>
+        <div class="insp-grid-2">
+          <div class="insp-card">
+            <h3>xtfs 文件列表与打开文件描述符 FD</h3>
+            <div class="insp-files-list" id="inspFilesList"></div>
+            <div class="insp-fds-list" id="inspFdsList"></div>
+          </div>
+          <div class="insp-card">
+            <h3>AHCI 扇区读写请求流水（点击跳转对应步骤）</h3>
+            <div class="insp-scroll-list" id="inspDiskReqs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL: SOURCE & DIFF -->
+      <div class="insp-panel" data-panel="source">
+        <div class="insp-grid-source">
+          <div class="insp-card">
+            <div class="insp-card-head-row">
+              <h3 id="inspSourceTitle">DWARF 内核源码定位</h3>
+              <span class="mono insp-pc-tag" id="inspPcTag"></span>
+            </div>
+            <div class="insp-code-box mono" id="inspCodeBox"></div>
+          </div>
+          <div class="insp-card">
+            <h3>当前步骤精确解析与资源 Diff</h3>
+            <div class="insp-step-explain" id="inspStepExplain"></div>
+            <div class="insp-diff-cards" id="inspDiffCards"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL: OVERVIEW & FULL TIMELINE -->
+      <div class="insp-panel" data-panel="overview">
+        <div class="insp-card">
+          <h3>全轨迹指令时空泳道（点击任意位置跳转播放）</h3>
+          <canvas id="inspSpacetimeCanvas" height="110"></canvas>
+        </div>
+        <div class="insp-grid-2">
+          <div class="insp-card">
+            <h3>开机与关键启动阶段瀑布</h3>
+            <div class="insp-boot-list" id="inspBootList"></div>
+          </div>
+          <div class="insp-card">
+            <div class="insp-card-head-row">
+              <h3>原始轨迹事件检索引擎</h3>
+              <input class="mini-search" id="inspEventSearch" type="text" placeholder="搜索函数 / 系统调用 / 源码...">
+            </div>
+            <div class="insp-scroll-list" id="inspEventList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="floating-tip" id="floatingTip"></div>
+<script id="data" type="text/plain">__PAYLOAD__</script>
+<script type="module">
+__SCRIPT__
+</script>
+</body>
+</html>
